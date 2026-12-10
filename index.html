@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aprobación — Record go SocialIntel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<style>
+:root{
+  --bg:#F5F5F7; --card:#FFFFFF; --box:#F5F5F7; --ink:#1D1D1F; --muted:#6E6E73;
+  --line:#D2D2D7; --brand:#D7262E; --ok:#1F7A4D; --ok-bg:#E5F4EC;
+  --warn:#8A5A00; --warn-bg:#FFF2D6; --bad:#B3261E; --bad-bg:#FCEBEA;
+  --shadow:0 20px 44px -26px rgba(29,29,31,.32), 0 0 0 1px rgba(29,29,31,.05);
+}
+@media (prefers-color-scheme: dark){ :root{
+  --bg:#111113; --card:#1C1C1E; --box:#252528; --ink:#F5F5F7; --muted:#A1A1A6;
+  --line:#3A3A3C; --brand:#E5383F; --ok:#5BD08F; --ok-bg:#123222;
+  --warn:#F2B84B; --warn-bg:#3A2C0E; --bad:#FF8A80; --bad-bg:#3A1A1C;
+  --shadow:0 0 0 1px rgba(255,255,255,.08);
+}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:"Figtree",-apple-system,BlinkMacSystemFont,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.card{width:100%;max-width:580px;background:var(--card);border-radius:24px;padding:30px 28px;box-shadow:var(--shadow)}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.brand .tag{font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--brand)}
+.pill{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--box);color:var(--muted)}
+h1{margin:0 0 16px;font-size:24px;letter-spacing:-.025em;line-height:1.2}
+.notice{padding:11px 14px;border-radius:12px;font-size:14px;line-height:1.45;margin-bottom:16px}
+.notice.warn{background:var(--warn-bg);color:var(--warn)}
+.notice.bad{background:var(--bad-bg);color:var(--bad);font-weight:600}
+.notice.ok{background:var(--ok-bg);color:var(--ok);font-weight:600}
+.box{background:var(--box);border-radius:16px;padding:16px 18px;margin-bottom:18px;font-size:15px;line-height:1.5}
+.lbl{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.orig{margin-bottom:14px;white-space:pre-wrap;word-break:break-word}
+textarea{width:100%;min-height:108px;resize:vertical;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;line-height:1.45}
+.hint{font-size:12px;color:var(--muted);margin-top:5px}
+label.fld{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+input[type=password]{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:15px;margin-bottom:14px}
+button{width:100%;padding:14px 18px;border:0;border-radius:14px;color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:opacity .15s}
+button:disabled{opacity:.6;cursor:wait}
+button.ok{background:#1F7A4D}
+button.bad{background:#B3261E}
+.muted{color:var(--muted);font-size:15px;line-height:1.5;margin:0}
+.quote{background:var(--box);border-radius:14px;padding:14px 16px;margin-top:14px;font-size:14px;line-height:1.5;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<main class="card" id="app">
+  <div class="brand"><span class="tag">Record go · SocialIntel</span></div>
+  <h1>Cargando comentario…</h1>
+  <p class="muted">Verificando enlace de seguridad.</p>
+</main>
+
+<script>
+// ⬇️ CAMBIA SOLO ESTA LÍNEA por la URL de tu Edge Function de Supabase:
+const API_URL = "https://cjrfypggrtzyrawcjzoh.supabase.co/functions/v1/aprobacion";
+
+const app = document.getElementById("app");
+const qs = new URLSearchParams(location.search);
+const params = {
+  red: qs.get("red") || "",
+  id: qs.get("id") || "",
+  accion: qs.get("accion") || "",
+  exp: qs.get("exp") || "",
+  sig: qs.get("sig") || "",
+};
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+
+function renderEstado(titulo, detalle, tipo, quote){
+  app.innerHTML = `
+    <div class="brand"><span class="tag">Record go · SocialIntel</span>${params.red ? `<span class="pill">${esc(params.red)}</span>` : ""}</div>
+    <h1>${esc(titulo)}</h1>
+    ${tipo ? `<div class="notice ${tipo}">${esc(detalle)}</div>` : `<p class="muted">${esc(detalle)}</p>`}
+    ${quote ? `<div class="quote">${esc(quote)}</div>` : ""}`;
+}
+
+function renderFormulario(data, errorMsg){
+  const esAprobar = data.accion === "aprobar";
+  const titulo = esAprobar ? `Confirmar y publicar en ${data.red}` : `Confirmar declinación (${data.red})`;
+  const btnTexto = esAprobar ? "✅ Confirmar y publicar" : "❌ Confirmar declinación";
+  app.innerHTML = `
+    <div class="brand">
+      <span class="tag">Record go · SocialIntel</span>
+      <span class="pill">${esc(data.red)}${data.urgencia ? " · Urgencia " + esc(data.urgencia) : ""}</span>
+    </div>
+    <h1>${esc(titulo)}</h1>
+    ${data.modo_sombra ? `<div class="notice warn"><b>Modo sombra activo:</b> se actualizará la tabla de pruebas en Supabase, pero no se publicará nada en ${esc(data.red)}.</div>` : ""}
+    <div id="errBox" class="notice bad" ${errorMsg ? "" : "hidden"}>${esc(errorMsg || "")}</div>
+    <div class="box">
+      <div class="lbl">Comentario de ${esc(data.usuario || "usuario")}</div>
+      <div class="orig">${esc(data.mensaje_original || "—")}</div>
+      <div class="lbl">${esAprobar ? "Respuesta que se publicará (puedes retocarla si quieres)" : "Respuesta sugerida"}</div>
+      ${esAprobar
+        ? `<textarea id="respInput">${esc(data.respuesta_sugerida || "")}</textarea><div class="hint">Si la ves bien, no hace falta cambiar nada.</div>`
+        : `<div style="font-style:italic;white-space:pre-wrap">${esc(data.respuesta_sugerida || "—")}</div>`}
+    </div>
+    <form id="confirmForm">
+      <label class="fld" for="pinInput">Clave de aprobación del equipo</label>
+      <input id="pinInput" name="password" type="password" required autofocus autocomplete="current-password" placeholder="Introduce la clave">
+      <button type="submit" id="submitBtn" class="${esAprobar ? "ok" : "bad"}">${btnTexto}</button>
+    </form>`;
+
+  document.getElementById("confirmForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const btn = document.getElementById("submitBtn");
+    const errBox = document.getElementById("errBox");
+    const pin = document.getElementById("pinInput").value;
+    const respEl = document.getElementById("respInput");
+    errBox.hidden = true;
+    btn.disabled = true;
+    btn.textContent = "Procesando…";
+    try {
+      const r = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...params,
+          pin,
+          respuesta: respEl ? respEl.value.trim() : "",
+        }),
+      });
+      const res = await r.json().catch(() => ({ ok: false, error: `Error HTTP ${r.status}` }));
+      if (!r.ok || !res.ok){
+        if (res.ya_gestionado){
+          renderEstado("Ya gestionado", res.error, "warn");
+          return;
+        }
+        errBox.textContent = res.error || "No se pudo completar la acción.";
+        errBox.hidden = false;
+        btn.disabled = false;
+        btn.textContent = btnTexto;
+        document.getElementById("pinInput").focus();
+        document.getElementById("pinInput").select();
+        return;
+      }
+      renderEstado(
+        (esAprobar ? "✅ " : "❌ ") + (res.titulo || "Listo"),
+        esAprobar ? "Operación completada correctamente." : res.detalle,
+        esAprobar ? "ok" : "warn",
+        esAprobar ? res.detalle : ""
+      );
+    } catch (err) {
+      errBox.textContent = "No se pudo conectar con Supabase. Revisa tu conexión e inténtalo de nuevo.";
+      errBox.hidden = false;
+      btn.disabled = false;
+      btn.textContent = btnTexto;
+    }
+  });
+}
+
+(async function init(){
+  if (API_URL.includes("PEGA_AQUI_TU_PROYECTO")){
+    renderEstado("Falta configurar API_URL", "Edita la línea API_URL en aprobacion.html con la URL de tu Edge Function de Supabase.", "warn");
+    return;
+  }
+  if (!params.red || !params.id || !params.accion || !params.exp || !params.sig){
+    renderEstado("Enlace incompleto", "Faltan parámetros en el enlace. Ábrelo directamente desde el correo de revisión.", "bad");
+    return;
+  }
+  try {
+    const url = `${API_URL}?${new URLSearchParams(params).toString()}`;
+    const r = await fetch(url, { method: "GET" });
+    const data = await r.json().catch(() => ({ ok: false, error: `Error HTTP ${r.status}` }));
+    if (!r.ok || !data.ok){
+      renderEstado("Enlace no disponible", data.error || "No se pudo validar el enlace.", "bad");
+      return;
+    }
+    if (data.ya_gestionado){
+      renderEstado("⚠️ Ya gestionado anteriormente", `Este comentario ya está marcado como «${data.estado}» en Supabase.`, "warn", data.respuesta_sugerida);
+      return;
+    }
+    renderFormulario(data);
+  } catch (err) {
+    renderEstado("Error de conexión", "No se pudo contactar con el servidor de aprobación de Supabase.", "bad");
+  }
+})();
+</script>
+</body>
+</html>
