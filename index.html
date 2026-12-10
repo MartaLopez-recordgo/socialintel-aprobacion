@@ -67,6 +67,7 @@ const params = {
   accion: qs.get("accion") || "",
   exp: qs.get("exp") || "",
   sig: qs.get("sig") || "",
+  modo: qs.get("modo") === "panel" ? "panel" : "email",
 };
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
@@ -79,7 +80,61 @@ function renderEstado(titulo, detalle, tipo, quote){
     ${quote ? `<div class="quote">${esc(quote)}</div>` : ""}`;
 }
 
-function renderFormulario(data, errorMsg){
+function renderAccesoPanel(errorMsg){
+  const esAprobar = params.accion === "aprobar";
+  app.innerHTML = `
+    <div class="brand">
+      <span class="tag">Record go · SocialIntel</span>
+      <span class="pill">${esc(params.red)} · Desde panel</span>
+    </div>
+    <h1>${esAprobar ? "Revisar y aprobar comentario" : "Revisar y declinar comentario"}</h1>
+    <p class="muted" style="margin-bottom:16px">Introduce la clave del equipo para cargar el comentario en tiempo real desde Supabase.</p>
+    <div id="errBox" class="notice bad" ${errorMsg ? "" : "hidden"}>${esc(errorMsg || "")}</div>
+    <form id="unlockForm">
+      <label class="fld" for="pinUnlock">Clave de aprobación del equipo</label>
+      <input id="pinUnlock" name="password" type="password" required autofocus autocomplete="current-password" placeholder="Introduce la clave">
+      <button type="submit" id="unlockBtn" class="${esAprobar ? "ok" : "bad"}">Continuar</button>
+    </form>`;
+
+  document.getElementById("unlockForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const btn = document.getElementById("unlockBtn");
+    const errBox = document.getElementById("errBox");
+    const pin = document.getElementById("pinUnlock").value;
+    errBox.hidden = true;
+    btn.disabled = true;
+    btn.textContent = "Verificando…";
+    try {
+      const r = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ red: params.red, id: params.id, accion: params.accion, modo: "panel", paso: "cargar", pin }),
+      });
+      const data = await r.json().catch(() => ({ ok: false, error: `Error HTTP ${r.status}` }));
+      if (!r.ok || !data.ok){
+        errBox.textContent = data.error || "No se pudo cargar el comentario.";
+        errBox.hidden = false;
+        btn.disabled = false;
+        btn.textContent = "Continuar";
+        document.getElementById("pinUnlock").focus();
+        document.getElementById("pinUnlock").select();
+        return;
+      }
+      if (data.ya_gestionado){
+        renderEstado("⚠️ Ya gestionado anteriormente", `Este comentario ya está marcado como «${data.estado}» en Supabase.`, "warn", data.respuesta_sugerida);
+        return;
+      }
+      renderFormulario(data, "", pin);
+    } catch (err) {
+      errBox.textContent = "No se pudo conectar con Supabase. Revisa tu conexión e inténtalo de nuevo.";
+      errBox.hidden = false;
+      btn.disabled = false;
+      btn.textContent = "Continuar";
+    }
+  });
+}
+
+function renderFormulario(data, errorMsg, pinVerificado){
   const esAprobar = data.accion === "aprobar";
   const titulo = esAprobar ? `Confirmar y publicar en ${data.red}` : `Confirmar declinación (${data.red})`;
   const btnTexto = esAprobar ? "✅ Confirmar y publicar" : "❌ Confirmar declinación";
@@ -88,6 +143,9 @@ function renderFormulario(data, errorMsg){
     ? `<div class="trad"><b>Traducción (ES):</b> ${esc(data.traduccion_comentario)}</div>` : "";
   const tradRespHtml = data.traduccion_respuesta
     ? `<div class="trad" style="margin:8px 0 0"><b>Traducción de la respuesta (ES):</b> ${esc(data.traduccion_respuesta)}</div>` : "";
+  const campoPin = pinVerificado ? "" : `
+      <label class="fld" for="pinInput">Clave de aprobación del equipo</label>
+      <input id="pinInput" name="password" type="password" required autofocus autocomplete="current-password" placeholder="Introduce la clave">`;
   app.innerHTML = `
     <div class="brand">
       <span class="tag">Record go · SocialIntel</span>
@@ -107,8 +165,7 @@ function renderFormulario(data, errorMsg){
       ${tradRespHtml}
     </div>
     <form id="confirmForm">
-      <label class="fld" for="pinInput">Clave de aprobación del equipo</label>
-      <input id="pinInput" name="password" type="password" required autofocus autocomplete="current-password" placeholder="Introduce la clave">
+      ${campoPin}
       <button type="submit" id="submitBtn" class="${esAprobar ? "ok" : "bad"}">${btnTexto}</button>
     </form>`;
 
@@ -116,20 +173,19 @@ function renderFormulario(data, errorMsg){
     e.preventDefault();
     const btn = document.getElementById("submitBtn");
     const errBox = document.getElementById("errBox");
-    const pin = document.getElementById("pinInput").value;
+    const pin = pinVerificado || document.getElementById("pinInput").value;
     const respEl = document.getElementById("respInput");
     errBox.hidden = true;
     btn.disabled = true;
     btn.textContent = "Procesando…";
     try {
+      const payload = pinVerificado
+        ? { red: params.red, id: params.id, accion: params.accion, modo: "panel", paso: "ejecutar", pin, respuesta: respEl ? respEl.value.trim() : "" }
+        : { ...params, pin, respuesta: respEl ? respEl.value.trim() : "" };
       const r = await fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...params,
-          pin,
-          respuesta: respEl ? respEl.value.trim() : "",
-        }),
+        body: JSON.stringify(payload),
       });
       const res = await r.json().catch(() => ({ ok: false, error: `Error HTTP ${r.status}` }));
       if (!r.ok || !res.ok){
@@ -141,8 +197,8 @@ function renderFormulario(data, errorMsg){
         errBox.hidden = false;
         btn.disabled = false;
         btn.textContent = btnTexto;
-        document.getElementById("pinInput").focus();
-        document.getElementById("pinInput").select();
+        const pIn = document.getElementById("pinInput");
+        if (pIn){ pIn.focus(); pIn.select(); }
         return;
       }
       renderEstado(
@@ -165,12 +221,20 @@ function renderFormulario(data, errorMsg){
     renderEstado("Falta configurar API_URL", "Edita la línea API_URL en aprobacion.html con la URL de tu Edge Function de Supabase.", "warn");
     return;
   }
-  if (!params.red || !params.id || !params.accion || !params.exp || !params.sig){
-    renderEstado("Enlace incompleto", "Faltan parámetros en el enlace. Ábrelo directamente desde el correo de revisión.", "bad");
+  if (!params.red || !params.id || !params.accion){
+    renderEstado("Enlace incompleto", "Faltan parámetros en el enlace. Ábrelo desde el correo de revisión o desde el dashboard.", "bad");
+    return;
+  }
+  if (params.modo === "panel"){
+    renderAccesoPanel();
+    return;
+  }
+  if (!params.exp || !params.sig){
+    renderEstado("Enlace incompleto", "Faltan parámetros de firma en el enlace. Ábrelo directamente desde el correo de revisión.", "bad");
     return;
   }
   try {
-    const url = `${API_URL}?${new URLSearchParams(params).toString()}`;
+    const url = `${API_URL}?${new URLSearchParams({ red: params.red, id: params.id, accion: params.accion, exp: params.exp, sig: params.sig }).toString()}`;
     const r = await fetch(url, { method: "GET" });
     const data = await r.json().catch(() => ({ ok: false, error: `Error HTTP ${r.status}` }));
     if (!r.ok || !data.ok){
