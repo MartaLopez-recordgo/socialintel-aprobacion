@@ -57,7 +57,7 @@ button.bad{background:#B3261E}
 
 <script>
 // ⬇️ CAMBIA SOLO ESTA LÍNEA por la URL de tu Edge Function de Supabase:
-const API_URL = "https://cjrfypggrtzyrawcjzoh.supabase.co/functions/v1/aprobacion";
+const API_URL = "https://cjrfypggrtzyrawcjzoh.supabase.co/functions/v1/aprobacion";";
 
 const app = document.getElementById("app");
 const qs = new URLSearchParams(location.search);
@@ -139,6 +139,13 @@ function renderFormulario(data, errorMsg, pinVerificado){
   const titulo = esAprobar ? `Confirmar y publicar en ${data.red}` : `Confirmar declinación (${data.red})`;
   const btnTexto = esAprobar ? "✅ Confirmar y publicar" : "❌ Confirmar declinación";
   const idiomaTag = data.idioma ? ` · ${esc(String(data.idioma).toUpperCase())}` : "";
+  const estNum = Number(data.estrellas);
+  const metaOficina = [
+    data.pais ? esc(data.pais) : "",
+    data.oficina ? esc(data.oficina) : "",
+    estNum >= 1 && estNum <= 5 ? `${"★".repeat(estNum)}${"☆".repeat(5 - estNum)} (${estNum}/5)` : "",
+  ].filter(Boolean).join(" · ");
+  const metaHtml = metaOficina ? `<div class="hint" style="margin:0 0 10px;font-weight:600;color:var(--ink)">${metaOficina}</div>` : "";
   const tradComHtml = data.traduccion_comentario
     ? `<div class="trad"><b>Traducción (ES):</b> ${esc(data.traduccion_comentario)}</div>` : "";
   const tradRespHtml = data.traduccion_respuesta
@@ -155,7 +162,8 @@ function renderFormulario(data, errorMsg, pinVerificado){
     ${data.modo_sombra ? `<div class="notice warn"><b>Modo sombra activo:</b> se actualizará la tabla de pruebas en Supabase, pero no se publicará nada en ${esc(data.red)}.</div>` : ""}
     <div id="errBox" class="notice bad" ${errorMsg ? "" : "hidden"}>${esc(errorMsg || "")}</div>
     <div class="box">
-      <div class="lbl">Comentario de ${esc(data.usuario || "usuario")}</div>
+      ${metaHtml}
+      <div class="lbl">${data.red === "Google" ? "Reseña" : "Comentario"} de ${esc(data.usuario || "usuario")}</div>
       <div class="orig">${esc(data.mensaje_original || "—")}</div>
       ${tradComHtml}
       <div class="lbl">${esAprobar ? "Respuesta que se publicará (puedes retocarla si quieres)" : "Respuesta sugerida"}</div>
