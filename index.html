@@ -50,6 +50,12 @@ button.bad{background:#B3261E}
 .chk input{width:16px;height:16px;margin:0;accent-color:var(--brand)}
 .foot-link{display:block;margin:14px auto 0;background:none;border:0;color:var(--muted);font:inherit;font-size:12px;width:auto;padding:4px 8px;text-decoration:underline;cursor:pointer}
 .foot-link:hover{color:var(--ink)}
+.row-hint{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
+.mini-btn{width:auto;padding:6px 11px;border-radius:9px;font-size:12px;font-weight:700;background:var(--card);color:var(--ink);border:1px solid var(--line);cursor:pointer}
+.mini-btn:hover:not(:disabled){border-color:var(--brand);color:var(--brand)}
+.mini-btn.dirty{background:var(--brand);border-color:var(--brand);color:#fff}
+.mini-btn.dirty:hover:not(:disabled){opacity:.9;color:#fff}
+.trad-note{display:block;margin-top:5px;font-size:11px;color:var(--warn);font-weight:600}
 </style>
 </head>
 <body>
@@ -169,7 +175,10 @@ function renderFormulario(data, errorMsg, pinVerificado){
   const esPanel = params.modo === "panel";
   const titulo = esAprobar ? `Confirmar y publicar en ${data.red}` : `Confirmar declinación (${data.red})`;
   const btnTexto = esAprobar ? "✅ Confirmar y publicar" : "❌ Confirmar declinación";
-  const idiomaTag = data.idioma ? ` · ${esc(String(data.idioma).toUpperCase())}` : "";
+  const idiomaCode = String(data.idioma || "").trim().toLowerCase();
+  const idiomaUpper = idiomaCode ? idiomaCode.toUpperCase() : "";
+  const idiomaTag = idiomaUpper ? ` · ${esc(idiomaUpper)}` : "";
+  const esExtranjero = Boolean(idiomaCode && idiomaCode !== "es" && data.traduccion_respuesta);
   const estNum = Number(data.estrellas);
   const metaOficina = [
     data.pais ? esc(data.pais) : "",
@@ -179,8 +188,35 @@ function renderFormulario(data, errorMsg, pinVerificado){
   const metaHtml = metaOficina ? `<div class="hint" style="margin:0 0 10px;font-weight:600;color:var(--ink)">${metaOficina}</div>` : "";
   const tradComHtml = data.traduccion_comentario
     ? `<div class="trad"><b>Traducción (ES):</b> ${esc(data.traduccion_comentario)}</div>` : "";
-  const tradRespHtml = data.traduccion_respuesta
-    ? `<div class="trad" style="margin:8px 0 0"><b>Traducción de la respuesta (ES):</b> ${esc(data.traduccion_respuesta)}</div>` : "";
+
+  let bloqueRespHtml = "";
+  if (esExtranjero){
+    if (esAprobar){
+      bloqueRespHtml = `
+      <div class="lbl">Respuesta en español (puedes retocarla si quieres)</div>
+      <textarea id="respEsInput">${esc(data.traduccion_respuesta || "")}</textarea>
+      <div class="row-hint">
+        <span class="hint" style="margin:0">Edita en español; se publicará traducida a ${esc(idiomaUpper)}.</span>
+        <button type="button" id="tradBtn" class="mini-btn">🔄 Actualizar traducción (${esc(idiomaUpper)})</button>
+      </div>
+      <div class="trad" style="margin:10px 0 0">
+        <b>Traducción que se publicará (${esc(idiomaUpper)}):</b> <span id="respOrigPreview">${esc(data.respuesta_sugerida || "")}</span>
+        <span id="tradDirtyNote" class="trad-note" hidden>Has editado el español — pulsa «Actualizar traducción» para revisarla antes (o se traducirá automáticamente al publicar).</span>
+      </div>`;
+    } else {
+      bloqueRespHtml = `
+      <div class="lbl">Respuesta sugerida (ES)</div>
+      <div style="font-style:italic;white-space:pre-wrap">${esc(data.traduccion_respuesta || "—")}</div>
+      <div class="trad" style="margin:8px 0 0"><b>Traducción (${esc(idiomaUpper)}):</b> ${esc(data.respuesta_sugerida || "—")}</div>`;
+    }
+  } else {
+    bloqueRespHtml = `
+      <div class="lbl">${esAprobar ? "Respuesta que se publicará (puedes retocarla si quieres)" : "Respuesta sugerida"}</div>
+      ${esAprobar
+        ? `<textarea id="respInput">${esc(data.respuesta_sugerida || "")}</textarea><div class="hint">Si la ves bien, no hace falta cambiar nada.</div>`
+        : `<div style="font-style:italic;white-space:pre-wrap">${esc(data.respuesta_sugerida || "—")}</div>`}`;
+  }
+
   const olvidarBtn = esPanel && leerPinGuardado()
     ? `<button type="button" id="forgetPinBtn" class="foot-link">Olvidar clave guardada en este navegador</button>` : "";
 
@@ -197,16 +233,65 @@ function renderFormulario(data, errorMsg, pinVerificado){
       <div class="lbl">${data.red === "Google" ? "Reseña" : "Comentario"} de ${esc(data.usuario || "usuario")}</div>
       <div class="orig">${esc(data.mensaje_original || "—")}</div>
       ${tradComHtml}
-      <div class="lbl">${esAprobar ? "Respuesta que se publicará (puedes retocarla si quieres)" : "Respuesta sugerida"}</div>
-      ${esAprobar
-        ? `<textarea id="respInput">${esc(data.respuesta_sugerida || "")}</textarea><div class="hint">Si la ves bien, no hace falta cambiar nada.</div>`
-        : `<div style="font-style:italic;white-space:pre-wrap">${esc(data.respuesta_sugerida || "—")}</div>`}
-      ${tradRespHtml}
+      ${bloqueRespHtml}
     </div>
     <form id="confirmForm">
       <button type="submit" id="submitBtn" class="${esAprobar ? "ok" : "bad"}">${btnTexto}</button>
     </form>
     ${olvidarBtn}`;
+
+  let ultimoEsTraducido = String(data.traduccion_respuesta || "").trim();
+  let textoOriginalActual = String(data.respuesta_sugerida || "").trim();
+
+  const respEsEl = document.getElementById("respEsInput");
+  const tradBtn = document.getElementById("tradBtn");
+  const previewEl = document.getElementById("respOrigPreview");
+  const dirtyNote = document.getElementById("tradDirtyNote");
+
+  if (respEsEl && tradBtn){
+    const actualizarEstadoDirty = () => {
+      const cambiado = respEsEl.value.trim() !== ultimoEsTraducido;
+      tradBtn.classList.toggle("dirty", cambiado);
+      if (dirtyNote) dirtyNote.hidden = !cambiado;
+    };
+    respEsEl.addEventListener("input", actualizarEstadoDirty);
+
+    tradBtn.addEventListener("click", async () => {
+      const errBox = document.getElementById("errBox");
+      const textoEs = respEsEl.value.trim();
+      if (!textoEs) return;
+      errBox.hidden = true;
+      tradBtn.disabled = true;
+      const prevTxt = tradBtn.textContent;
+      tradBtn.textContent = `Traduciendo a ${idiomaUpper}…`;
+      try {
+        const basePayload = esPanel
+          ? { red: params.red, id: params.id, accion: params.accion, modo: "panel", pin: pinVerificado || leerPinGuardado() }
+          : { ...params };
+        const r = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...basePayload, paso: "traducir", respuesta_es: textoEs }),
+        });
+        const res = await r.json().catch(() => ({ ok: false, error: `Error HTTP ${r.status}` }));
+        if (!r.ok || !res.ok){
+          errBox.textContent = res.error || "No se pudo traducir la respuesta.";
+          errBox.hidden = false;
+        } else {
+          textoOriginalActual = String(res.traduccion_original || "").trim();
+          ultimoEsTraducido = textoEs;
+          if (previewEl) previewEl.textContent = textoOriginalActual;
+          actualizarEstadoDirty();
+        }
+      } catch {
+        errBox.textContent = "No se pudo conectar con Supabase para traducir.";
+        errBox.hidden = false;
+      } finally {
+        tradBtn.disabled = false;
+        tradBtn.textContent = prevTxt;
+      }
+    });
+  }
 
   const forgetBtn = document.getElementById("forgetPinBtn");
   if (forgetBtn){
@@ -223,11 +308,28 @@ function renderFormulario(data, errorMsg, pinVerificado){
     const respEl = document.getElementById("respInput");
     errBox.hidden = true;
     btn.disabled = true;
-    btn.textContent = "Procesando…";
+
+    let respuestaFinal = respEl ? respEl.value.trim() : textoOriginalActual;
+    let respuestaEsFinal = "";
+    let traducirAlPublicar = false;
+    if (esExtranjero && esAprobar && respEsEl){
+      respuestaEsFinal = respEsEl.value.trim();
+      traducirAlPublicar = respuestaEsFinal !== ultimoEsTraducido;
+      btn.textContent = traducirAlPublicar ? `Traduciendo a ${idiomaUpper} y publicando…` : "Procesando…";
+    } else {
+      btn.textContent = "Procesando…";
+    }
+
     try {
-      const payload = esPanel
-        ? { red: params.red, id: params.id, accion: params.accion, modo: "panel", paso: "ejecutar", pin: pinVerificado || leerPinGuardado(), respuesta: respEl ? respEl.value.trim() : "" }
-        : { ...params, respuesta: respEl ? respEl.value.trim() : "" };
+      const basePayload = esPanel
+        ? { red: params.red, id: params.id, accion: params.accion, modo: "panel", paso: "ejecutar", pin: pinVerificado || leerPinGuardado() }
+        : { ...params };
+      const payload = {
+        ...basePayload,
+        respuesta: respuestaFinal,
+        respuesta_es: respuestaEsFinal,
+        traducir_al_publicar: traducirAlPublicar,
+      };
       const r = await fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
