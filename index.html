@@ -216,6 +216,7 @@ function renderFormulario(data, errorMsg, pinVerificado){
   const safeHttp = u => /^https?:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "";
   const fotoUrl = safeHttp(data.foto_url);
   const resenaUrl = safeHttp(data.url_resena);
+  const denunciaUrl = safeHttp(data.url_denuncia_foto);
   const tieneFoto = Boolean(data.tiene_foto);
 
   const metaOficina = [
@@ -234,6 +235,7 @@ function renderFormulario(data, errorMsg, pinVerificado){
     const thumb = fotoUrl ? `<a href="${esc(fotoUrl)}" target="_blank" rel="noopener" title="Abrir imagen"><img class="photo-thumb" src="${esc(fotoUrl)}" alt="Foto adjunta a la reseña" referrerpolicy="no-referrer" onerror="this.style.display='none'"></a>` : "";
     const links = [
       fotoUrl ? `<a class="photo-link" href="${esc(fotoUrl)}" target="_blank" rel="noopener">🖼️ Ver foto ↗</a>` : "",
+      denunciaUrl ? `<a class="photo-link" style="color:var(--bad);border-color:var(--bad)" href="${esc(denunciaUrl)}" target="_blank" rel="noopener">🚩 Denunciar foto ↗</a>` : "",
       resenaUrl ? `<a class="photo-link" href="${esc(resenaUrl)}" target="_blank" rel="noopener">📍 Abrir reseña en Google ↗</a>` : "",
     ].filter(Boolean).join("");
     return `<div class="notice photo">
