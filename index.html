@@ -200,7 +200,9 @@ function renderFormulario(data, errorMsg, pinVerificado){
   const idiomaCode = String(data.idioma || "").trim().toLowerCase();
   const idiomaUpper = idiomaCode ? idiomaCode.toUpperCase() : "";
   const idiomaTag = idiomaUpper ? ` · ${esc(idiomaUpper)}` : "";
-  const esExtranjero = Boolean(idiomaCode && idiomaCode !== "es" && data.traduccion_respuesta);
+  const esExtranjero = Boolean(idiomaCode && idiomaCode !== "es");
+  const tieneTradResp = Boolean(String(data.traduccion_respuesta || "").trim());
+  const textoEsInicial = tieneTradResp ? String(data.traduccion_respuesta || "").trim() : String(data.respuesta_sugerida || "").trim();
   const estNum = Number(data.estrellas);
   const metaOficina = [
     data.pais ? esc(data.pais) : "",
@@ -234,17 +236,19 @@ function renderFormulario(data, errorMsg, pinVerificado){
       <div class="grid2">
         <div class="col">
           <div class="lbl">Respuesta en español (puedes retocarla si quieres)</div>
-          <textarea id="respEsInput">${esc(data.traduccion_respuesta || "")}</textarea>
+          <textarea id="respEsInput">${esc(textoEsInicial)}</textarea>
           <div class="row-hint">
             <span class="hint" style="margin:0">Edita en español; se publicará en ${esc(idiomaUpper)}.</span>
-            <button type="button" id="tradBtn" class="mini-btn">🔄 Actualizar traducción (${esc(idiomaUpper)})</button>
+            <button type="button" id="tradBtn" class="mini-btn${tieneTradResp ? "" : " dirty"}">🔄 ${tieneTradResp ? "Actualizar traducción" : "Traducir ahora"} (${esc(idiomaUpper)})</button>
           </div>
         </div>
         <div class="col">
           <div class="lbl">Traducción que se publicará (${esc(idiomaUpper)})</div>
           <div class="trad">
-            <span id="respOrigPreview">${esc(data.respuesta_sugerida || "")}</span>
-            <span id="tradDirtyNote" class="trad-note" hidden>Has editado el español — pulsa «Actualizar traducción» para revisarla antes (o se traducirá automáticamente al publicar).</span>
+            <span id="respOrigPreview">${tieneTradResp ? esc(data.respuesta_sugerida || "") : `<span style="color:var(--muted);font-style:italic">Sin traducción a ${esc(idiomaUpper)} generada todavía.</span>`}</span>
+            <span id="tradDirtyNote" class="trad-note"${tieneTradResp ? " hidden" : ""}>${tieneTradResp
+              ? "Has editado el español — pulsa «Actualizar traducción» para revisarla antes (o se traducirá automáticamente al publicar)."
+              : `Esta reseña antigua tenía la respuesta solo en español — pulsa «Traducir ahora (${esc(idiomaUpper)})» para verla antes, o se traducirá automáticamente al publicar.`}</span>
           </div>
         </div>
       </div>`;
@@ -253,11 +257,11 @@ function renderFormulario(data, errorMsg, pinVerificado){
       <div class="grid2">
         <div class="col">
           <div class="lbl">Respuesta sugerida (ES)</div>
-          <div class="orig" style="font-style:italic">${esc(data.traduccion_respuesta || "—")}</div>
+          <div class="orig" style="font-style:italic">${esc(textoEsInicial || "—")}</div>
         </div>
         <div class="col">
           <div class="lbl">Traducción (${esc(idiomaUpper)})</div>
-          <div class="trad">${esc(data.respuesta_sugerida || "—")}</div>
+          <div class="trad">${tieneTradResp ? esc(data.respuesta_sugerida || "—") : "—"}</div>
         </div>
       </div>`;
     }
@@ -293,8 +297,8 @@ function renderFormulario(data, errorMsg, pinVerificado){
     </form>
     ${olvidarBtn}`;
 
-  let ultimoEsTraducido = String(data.traduccion_respuesta || "").trim();
-  let textoOriginalActual = String(data.respuesta_sugerida || "").trim();
+  let ultimoEsTraducido = tieneTradResp ? String(data.traduccion_respuesta || "").trim() : "";
+  let textoOriginalActual = tieneTradResp ? String(data.respuesta_sugerida || "").trim() : "";
 
   const respEsEl = document.getElementById("respEsInput");
   const tradBtn = document.getElementById("tradBtn");
