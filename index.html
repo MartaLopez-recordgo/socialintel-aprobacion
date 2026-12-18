@@ -12,12 +12,14 @@
   --bg:#F5F5F7; --card:#FFFFFF; --box:#F5F5F7; --ink:#1D1D1F; --muted:#6E6E73;
   --line:#D2D2D7; --brand:#D7262E; --ok:#1F7A4D; --ok-bg:#E5F4EC;
   --warn:#8A5A00; --warn-bg:#FFF2D6; --bad:#B3261E; --bad-bg:#FCEBEA;
+  --photo:#6B21A8; --photo-bg:#F3E8FF; --photo-line:#C084FC;
   --shadow:0 20px 44px -26px rgba(29,29,31,.32), 0 0 0 1px rgba(29,29,31,.05);
 }
 @media (prefers-color-scheme: dark){ :root{
   --bg:#111113; --card:#1C1C1E; --box:#252528; --ink:#F5F5F7; --muted:#A1A1A6;
   --line:#3A3A3C; --brand:#E5383F; --ok:#5BD08F; --ok-bg:#123222;
   --warn:#F2B84B; --warn-bg:#3A2C0E; --bad:#FF8A80; --bad-bg:#3A1A1C;
+  --photo:#D8B4FE; --photo-bg:#2E1642; --photo-line:#7E22CE;
   --shadow:0 0 0 1px rgba(255,255,255,.08);
 }}
 *{box-sizing:border-box}
@@ -32,6 +34,13 @@ h1{margin:0 0 14px;font-size:24px;letter-spacing:-.025em;line-height:1.2}
 .notice.warn{background:var(--warn-bg);color:var(--warn)}
 .notice.bad{background:var(--bad-bg);color:var(--bad);font-weight:600}
 .notice.ok{background:var(--ok-bg);color:var(--ok);font-weight:600}
+.notice.photo{background:var(--photo-bg);color:var(--photo);border:1px solid var(--photo-line);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.photo-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.photo-link{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:9px;background:var(--card);color:var(--photo);border:1px solid var(--photo-line);font-size:13px;font-weight:700;text-decoration:none}
+.photo-link:hover{opacity:.88}
+.photo-thumb{width:54px;height:54px;object-fit:cover;border-radius:9px;border:1px solid var(--photo-line);flex-shrink:0}
+.meta-link{color:var(--brand);font-weight:700;text-decoration:none;margin-left:8px}
+.meta-link:hover{text-decoration:underline}
 .box{background:var(--box);border-radius:16px;padding:18px 20px;margin-bottom:18px;font-size:15px;line-height:1.5}
 .section-sep{height:1px;background:var(--line);opacity:.45;margin:16px 0}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}
@@ -204,13 +213,39 @@ function renderFormulario(data, errorMsg, pinVerificado){
   const tieneTradResp = Boolean(String(data.traduccion_respuesta || "").trim());
   const textoEsInicial = tieneTradResp ? String(data.traduccion_respuesta || "").trim() : String(data.respuesta_sugerida || "").trim();
   const estNum = Number(data.estrellas);
+  const safeHttp = u => /^https?:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "";
+  const fotoUrl = safeHttp(data.foto_url);
+  const resenaUrl = safeHttp(data.url_resena);
+  const tieneFoto = Boolean(data.tiene_foto);
+
   const metaOficina = [
     data.pais ? esc(data.pais) : "",
     data.oficina ? esc(data.oficina) : "",
     estNum >= 1 && estNum <= 5 ? `${"★".repeat(estNum)}${"☆".repeat(5 - estNum)} (${estNum}/5)` : "",
   ].filter(Boolean).join(" · ");
-  const metaHtml = metaOficina ? `<div class="hint" style="margin:0 0 12px;font-weight:700;color:var(--ink);font-size:13px">${metaOficina}</div>` : "";
-  const msgLimpio = limpiarGoogleTrad(data.mensaje_original) || "—";
+  const linkResenaMeta = resenaUrl
+    ? `<a class="meta-link" href="${esc(resenaUrl)}" target="_blank" rel="noopener">Abrir en Google ↗</a>`
+    : "";
+  const metaHtml = (metaOficina || linkResenaMeta)
+    ? `<div class="hint" style="margin:0 0 12px;font-weight:700;color:var(--ink);font-size:13px">${metaOficina}${linkResenaMeta}</div>`
+    : "";
+
+  const fotoNoticeHtml = tieneFoto ? (() => {
+    const thumb = fotoUrl ? `<a href="${esc(fotoUrl)}" target="_blank" rel="noopener" title="Abrir imagen"><img class="photo-thumb" src="${esc(fotoUrl)}" alt="Foto adjunta a la reseña" referrerpolicy="no-referrer" onerror="this.style.display='none'"></a>` : "";
+    const links = [
+      fotoUrl ? `<a class="photo-link" href="${esc(fotoUrl)}" target="_blank" rel="noopener">🖼️ Ver foto ↗</a>` : "",
+      resenaUrl ? `<a class="photo-link" href="${esc(resenaUrl)}" target="_blank" rel="noopener">📍 Abrir reseña en Google ↗</a>` : "",
+    ].filter(Boolean).join("");
+    return `<div class="notice photo">
+      <div style="display:flex;align-items:center;gap:12px;min-width:220px;flex:1">
+        ${thumb}
+        <div><b>📷 Reseña con foto</b><br>El cliente ha adjuntado una foto o vídeo. Revísala en Google antes de aprobar por si aparece algún compañero y hay que solicitar su retirada.</div>
+      </div>
+      ${links ? `<div class="photo-actions">${links}</div>` : ""}
+    </div>`;
+  })() : "";
+
+  const msgLimpio = limpiarGoogleTrad(data.mensaje_original) || "(Sin comentario escrito — solo estrellas)";
   const labelCom = `${data.red === "Google" ? "Reseña" : "Comentario"} de ${esc(data.usuario || "usuario")}${idiomaUpper ? ` (${esc(idiomaUpper)})` : ""}`;
 
   const bloqueComHtml = data.traduccion_comentario
@@ -281,9 +316,10 @@ function renderFormulario(data, errorMsg, pinVerificado){
   app.innerHTML = `
     <div class="brand">
       <span class="tag">Record go · SocialIntel</span>
-      <span class="pill">${esc(data.red)}${idiomaTag}${data.urgencia ? " · Urgencia " + esc(data.urgencia) : ""}</span>
+      <span class="pill">${esc(data.red)}${idiomaTag}${data.urgencia ? " · Urgencia " + esc(data.urgencia) : ""}${tieneFoto ? " · 📷 Con foto" : ""}</span>
     </div>
     <h1>${esc(titulo)}</h1>
+    ${fotoNoticeHtml}
     ${data.modo_sombra ? `<div class="notice warn"><b>Modo sombra activo:</b> se actualizará la tabla de pruebas en Supabase, pero no se publicará nada en ${esc(data.red)}.</div>` : ""}
     <div id="errBox" class="notice bad" ${errorMsg ? "" : "hidden"}>${esc(errorMsg || "")}</div>
     <div class="box">
